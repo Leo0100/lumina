@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUMINA V2 - Music Player Immersivo</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,sans-serif;background:#07070c;color:#fff;overflow-x:hidden}
+.glow{position:fixed;inset:-40px;pointer-events:none;z-index:0;transition:background 0.8s;opacity:.85;filter:blur(70px);transform:scale(1)}
+header{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:16px 22px}
+.logo{font-weight:900;letter-spacing:3px;font-size:22px} .logo span{color:#a78bfa}
+.wrap{position:relative;z-index:2;display:grid;grid-template-columns:340px 1fr;gap:16px;padding:0 18px 140px}
+.card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px;backdrop-filter:blur(12px)}
+input,select,button,textarea{border-radius:12px;border:1px solid rgba(255,255,255,.2);background:#15151f;color:#fff;padding:11px 12px;width:100%;margin-top:6px}
+button{cursor:pointer;background:#7c3aed;border:none;font-weight:700} button.ghost{background:transparent}
+.song{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;cursor:pointer} .song:hover{background:rgba(255,255,255,.1)} .song.active{background:#7c3aed}
+.song img{width:52px;height:52px;border-radius:10px;object-fit:cover}
+.cover{width:220px;height:220px;border-radius:20px;object-fit:cover;background:linear-gradient(135deg,#7c3aed,#ec4899)}
+.lyrics{font-size:22px;line-height:1.9;min-height:220px;white-space:pre-wrap}
+.lyrics .cur{color:#fff;font-weight:900;font-size:30px;text-shadow:0 0 20px rgba(255,255,255,.6)} .lyrics .past{opacity:.45}
+.player{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(10,10,16,.94);backdrop-filter:blur(12px);padding:12px 18px;display:flex;gap:14px;align-items:center}
+.bars{display:flex;gap:3px;align-items:end;height:28px} .bars i{display:block;width:4px;background:#a78bfa;border-radius:4px;animation:eq .6s infinite alternate}
+@keyframes eq{from{height:6px}to{height:26px}}
+#fullscreen{position:fixed;inset:0;z-index:20;background:#050508;display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center}
+#fullscreen.show{display:flex}
+#fsLyrics{font-size:44px;line-height:1.35;font-weight:800;max-width:920px}
+.pill{display:inline-block;background:rgba(255,255,255,.15);padding:4px 10px;border-radius:999px;font-size:12px;margin:2px}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}#fsLyrics{font-size:28px}}
+</style></head>
+<body>
+<div class="glow" id="glow"></div>
+<header><div class="logo">LUMINA<span> • V2</span></div><div>Testo sempre a ritmo • Luce che cambia • Tue canzoni</div></header>
+<div class="wrap">
+<div>
+<div class="card"><h3 style="margin:0">🎵 Carica una tua canzone scaricata</h3>
+<p style="font-size:13px;opacity:.8">Funziona con MP3 / FLAC / WAV / M4A che hai sul PC. Canzone intera, non 30 secondi.</p>
+<label>1. File audio</label><input type="file" id="audioFile" accept="audio/*">
+<label>2. Copertina (opzionale)</label><input type="file" id="coverFile" accept="image/*">
+<label>3. Testo .lrc sincronizzato (opzionale)</label><input type="file" id="lrcFile" accept=".lrc,.txt">
+<button onclick="loadLocal()">▶ Carica e riproduci la mia canzone</button>
+<p style="font-size:12px;opacity:.7">Se non metti copertina, LUMINA crea un colore dalla canzone. Se non metti .lrc, puoi incollare il testo qui sotto e LUMINA lo farà scorrere a ritmo lo stesso.</p>
+</div>
+<div class="card" style="margin-top:14px"><h3 style="margin:0 0 8px">🔍 Cerca canzone Apple / iTunes</h3>
+<input id="q" placeholder="Es. Blinding Lights..."><button onclick="search()">Cerca</button>
+<p style="font-size:12px;opacity:.7">Anteprima 30 sec su Vercel. Per canzone intera usa il caricamento qui sopra.</p><div id="results"></div><h4>Simili a questa</h4><div id="similar"></div></div>
+<div class="card" style="margin-top:14px"><h3 style="margin:0 0 8px">Libreria demo</h3><div id="library"></div></div>
+</div>
+<div>
+<div class="card" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center"><img id="cover" class="cover" src="https://picsum.photos/600/600?random=1"><div><span class="pill" id="modePill">Demo</span><h1 id="title" style="margin:6px 0">Scegli una canzone</h1><p id="artist" style="opacity:.8">LUMINA</p><p id="album" style="opacity:.6"></p><button onclick="togglePlay()" id="playBtn" style="width:auto;padding:12px 22px">▶ Play</button></div></div>
+<div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><h3 style="margin:0">Testo a ritmo</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ghost" style="width:auto" onclick="setStyle('scroll')">Scorrimento</button><button class="ghost" style="width:auto" onclick="setStyle('karaoke')">Karaoke</button><button class="ghost" style="width:auto" onclick="setStyle('gigante')">Gigante</button></div><button onclick="openFS()" style="width:auto;background:#ec4899">⛶ Testo a tutto schermo</button></div>
+<div style="margin-top:12px;display:flex;gap:10px;align-items:center"><label>Intensità luce</label><input type="range" id="intensity" min="0" max="100" value="85" oninput="updateGlowFromColor()"><label><input type="checkbox" id="pulse" checked style="width:auto"> Luce a ritmo</label></div>
+<div id="lyrics" class="lyrics">Cerca una canzone, scegli un demo o carica un tuo file per vedere il testo che scorre a ritmo.</div>
+<textarea id="customLyrics" rows="3" placeholder="Incolla qui il testo se non c'è, LUMINA lo farà scorrere a ritmo lo stesso..."></textarea><button onclick="useCustomLyrics()">Usa questo testo - fallo scorrere a ritmo</button>
+<p id="lyricsInfo" style="font-size:12px;opacity:.7"></p></div>
+</div></div>
+<div class="player"><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i></div><div style="flex:1"><b id="pTitle">Nessun brano</b><div><span id="cur">0:00</span> / <span id="dur">0:00</span></div><input type="range" id="progress" min="0" max="100" value="0" oninput="seek(this.value)"></div><button onclick="prev()" style="width:52px">⏮</button><button onclick="togglePlay()" style="width:52px">⏯</button><button onclick="next()" style="width:52px">⏭</button></div>
+<div id="fullscreen"><button onclick="closeFS()" style="position:absolute;top:18px;right:18px;width:auto">Esci - ESC ✕</button><div style="opacity:.8" id="fsTitle">LUMINA</div><div id="fsLyrics">Testo a tutto schermo</div><div style="margin-top:20px;display:flex;gap:8px"><button onclick="prev()" style="width:auto">⏮</button><button onclick="togglePlay()" style="width:auto">⏯</button><button onclick="next()" style="width:auto">⏭</button></div><p style="opacity:.6;font-size:13px">F per entrare • ESC per uscire • Luce sempre attiva a ritmo</p></div>
+<audio id="audio" preload="auto" crossorigin="anonymous"></audio>
+<script>
+const demo=[
+ {title:"Midnight Glow",artist:"Lumina Demo",album:"Demo 1",cover:"https://picsum.photos/600/600?random=11",preview:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",lyrics:"[00:00] Questa è una demo\n[00:03] La luce cambia con la copertina\n[00:06] Il testo scorre a ritmo\n[00:09] Prova lo schermo intero\n[00:12] E la ricerca su Vercel"},
+ {title:"Neon Sky",artist:"Lumina Demo",album:"Demo 2",cover:"https://picsum.photos/600/600?random=12",preview:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",lyrics:"[00:00] Secondo brano demo\n[00:03] Copertina diversa, luce diversa\n[00:06] Stile karaoke o gigante\n[00:09] Scegli tu come leggere"},
+ {title:"Aria",artist:"Lumina Demo",album:"Demo 3",cover:"https://picsum.photos/600/600?random=13",preview:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3",lyrics:"[00:00] Terzo brano\n[00:03] Premi F per il fullscreen\n[00:06] ESC per uscire"},
+ {title:"Luna",artist:"Lumina Demo",album:"Demo 4",cover:"https://picsum.photos/600/600?random=14",preview:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3",lyrics:"[00:00] Quarto brano\n[00:03] Ora prova la ricerca vera"},
+];
+let current=null, style='scroll', parsed=[], currentColor={h:265,h2:330}, audioCtx=null, analyser=null, animId=null;
+const audio=document.getElementById('audio');
+function hashColor(str){let h=0; for(let c of str) h=(h*31 + c.charCodeAt(0))%360; return {h:h,h2:(h+80)%360}}
+function parseLyrics(t){let out=t.split('\n').map(l=>{let m=l.match(/\[(\d+):(\d+)(?:\.(\d+))?\]\s*(.*)/); if(!m) return null; return {t:+m[1]*60+ +m[2], text:m[4]}}).filter(Boolean); return out}
+function autoSyncLyrics(plain, duration){let lines=plain.split('\n').map(s=>s.trim()).filter(Boolean); if(!lines.length) return []; let dur=duration||30; return lines.map((text,i)=>({t:(i/lines.length)*dur, text}))}
+function renderLibrary(){document.getElementById('library').innerHTML=demo.map((s,i)=>`<div class="song" onclick="playDemo(${i})"><img src="${s.cover}"><div><b>${s.title}</b><div style="opacity:.7;font-size:13px">${s.artist}</div></div></div>`).join('')}
+function playDemo(i){let s=demo[i]; setTrack({title:s.title,artist:s.artist,album:s.album,cover:s.cover,preview:s.preview,lyricsText:s.lyrics,mode:"Demo"})}
+function setTrack(s){current=s; document.getElementById('title').textContent=s.title; document.getElementById('artist').textContent=s.artist; document.getElementById('album').textContent=s.album||""; document.getElementById('cover').src=s.cover||"https://picsum.photos/600/600?random=1"; document.getElementById('pTitle').textContent=s.title+" - "+s.artist; document.getElementById('fsTitle').textContent=s.title+" - "+s.artist; document.getElementById('modePill').textContent=s.mode||"Apple"; audio.src=s.preview; audio.play().catch(()=>{}); document.getElementById('playBtn').textContent="⏸ Pausa"; // lyrics
+ if(s.lyricsText && s.lyricsText.includes('[')){parsed=parseLyrics(s.lyricsText); document.getElementById('lyricsInfo').textContent="Testo sincronizzato trovato ✅"} else if(s.lyricsText){parsed=[]; document.getElementById('lyricsInfo').textContent="Testo trovato, lo faccio scorrere a ritmo in automatico..."; audio.addEventListener('loadedmetadata',()=>{parsed=autoSyncLyrics(s.lyricsText, audio.duration||30)}, {once:true}); if(audio.duration) parsed=autoSyncLyrics(s.lyricsText, audio.duration);} else {parsed=[]; document.getElementById('lyricsInfo').textContent="Testo non trovato, incolla il tuo testo qui sotto e lo faccio scorrere a ritmo."}
+ // color
+ if(s.cover){extractColor(s.cover)} else {currentColor=hashColor(s.title+s.artist); updateGlowFromColor()}
+ if(s.artist) loadSimilar(s.artist);
+ if(s.title && s.artist && s.mode!=="Mia canzone") loadLyrics(s.artist,s.title,s.album||"");
+ startPulse();
+}
+function extractColor(url){let img=new Image(); img.crossOrigin="anonymous"; img.onload=()=>{try{let c=document.createElement('canvas'); c.width=40; c.height=40; let ctx=c.getContext('2d'); ctx.drawImage(img,0,0,40,40); let d=ctx.getImageData(0,0,40,40).data; let r=0,g=0,b=0,n=0; for(let i=0;i<d.length;i+=16){r+=d[i];g+=d[i+1];b+=d[i+2];n++} r/=n; g/=n; b/=n; let h=rgbToHsl(r,g,b); currentColor={h:h,h2:(h+80)%360}; updateGlowFromColor();}catch(e){currentColor=hashColor(url); updateGlowFromColor()}}; img.onerror=()=>{currentColor=hashColor(url); updateGlowFromColor()}; img.src=url;}
+function rgbToHsl(r,g,b){r/=255;g/=255;b/=255; let max=Math.max(r,g,b),min=Math.min(r,g,b),h=0; if(max!==min){let d=max-min; if(max===r) h=(g-b)/d + (g<b?6:0); else if(max===g) h=(b-r)/d+2; else h=(r-g)/d+4; h*=60} return Math.round(h)}
+function updateGlowFromColor(){let v=document.getElementById('intensity').value; document.getElementById('glow').style.background=`radial-gradient(circle at 20% 20%, hsl(${currentColor.h},85%,58%), transparent 55%), radial-gradient(circle at 80% 80%, hsl(${currentColor.h2},85%,55%), transparent 55%), radial-gradient(circle at 50% 0%, hsl(${(currentColor.h+160)%360},80%,50%), transparent 60%)`; document.getElementById('glow').style.opacity=v/100}
+function startPulse(){if(!audioCtx){try{audioCtx=new (window.AudioContext||window.webkitAudioContext)(); let src=audioCtx.createMediaElementSource(audio); analyser=audioCtx.createAnalyser(); analyser.fftSize=256; src.connect(analyser); analyser.connect(audioCtx.destination);}catch(e){}} if(audioCtx && audioCtx.state==='suspended') audioCtx.resume(); if(animId) cancelAnimationFrame(animId); let tick=()=>{let s=1; if(analyser && document.getElementById('pulse').checked && !audio.paused){let d=new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(d); let avg=d.reduce((a,b)=>a+b,0)/d.length; s=1 + (avg/255)*0.18;} document.getElementById('glow').style.transform=`scale(${s})`; animId=requestAnimationFrame(tick)}; tick();}
+async function loadLocal(){let af=document.getElementById('audioFile').files[0]; if(!af) return alert("Scegli prima un file audio MP3/FLAC/WAV"); let url=URL.createObjectURL(af); let coverUrl="https://picsum.photos/600/600?random="+Math.floor(Math.random()*100); let cf=document.getElementById('coverFile').files[0]; if(cf) coverUrl=URL.createObjectURL(cf); let title=af.name.replace(/\.[^.]+$/,"").replace(/[-_]/g," "); let lrcText=""; let lf=document.getElementById('lrcFile').files[0]; if(lf) lrcText=await lf.text(); setTrack({title:title,artist:"La tua canzone",album:"File locale - canzone intera",cover:coverUrl,preview:url,lyricsText:lrcText,mode:"Mia canzone"}); if(!lrcText) document.getElementById('lyricsInfo').textContent="File caricato ✅ Canzone intera. Incolla il testo qui sotto e lo faccio scorrere a ritmo."; else document.getElementById('lyricsInfo').textContent="File .lrc caricato ✅ Testo sincronizzato perfetto."; }
+async function search(){let q=document.getElementById('q').value.trim(); if(!q) return alert("Scrivi titolo o artista"); document.getElementById('results').innerHTML="Cerco..."; try{let r=await fetch(`/api/search?q=${encodeURIComponent(q)}`); let d=await r.json(); let list=d.results||[]; if(!list.length){document.getElementById('results').innerHTML="Nessun risultato."; return} window._last=list; document.getElementById('results').innerHTML=list.map((s,i)=>`<div class="song" onclick="pickIdx(${i})"><img src="${s.artworkUrl100?.replace("100x100","600x600")}"><div><b>${s.trackName}</b><div style="font-size:13px;opacity:.7">${s.artistName}</div></div></div>`).join('')}catch(e){document.getElementById('results').innerHTML="Ricerca bloccata qui. Su Vercel funziona."}}
+function pickIdx(i){let s=window._last[i]; setTrack({title:s.trackName,artist:s.artistName,album:s.collectionName,cover:s.artworkUrl100?.replace("100x100","600x600"),preview:s.previewUrl,lyricsText:"",mode:"Apple"})}
+async function loadSimilar(artist){try{let r=await fetch(`/api/search?q=${encodeURIComponent(artist)}`); let d=await r.json(); let list=(d.results||[]).slice(0,6); window._sim=list; document.getElementById('similar').innerHTML=list.map((s,i)=>`<div class="song" onclick="pickSim(${i})"><img src="${s.artworkUrl100?.replace("100x100","600x600")}"><div><b>${s.trackName}</b><div style="font-size:13px;opacity:.7">${s.artistName}</div></div></div>`).join('')}catch(e){}}
+function pickSim(i){let s=window._sim[i]; setTrack({title:s.trackName,artist:s.artistName,album:s.collectionName,cover:s.artworkUrl100?.replace("100x100","600x600"),preview:s.previewUrl,lyricsText:"",mode:"Apple"})}
+async function loadLyrics(artist,title,album){try{let r=await fetch(`/api/lyrics?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}&album=${encodeURIComponent(album)}`); let d=await r.json(); if(d.syncedLyrics){parsed=parseLyrics(d.syncedLyrics); document.getElementById('lyricsInfo').textContent="Testo sincronizzato trovato ✅"} else if(d.plainLyrics){document.getElementById('lyricsInfo').textContent="Testo trovato senza orari - lo faccio scorrere a ritmo in automatico ✨"; let dur=audio.duration||30; parsed=autoSyncLyrics(d.plainLyrics, dur); audio.addEventListener('loadedmetadata',()=>{parsed=autoSyncLyrics(d.plainLyrics, audio.duration||30)}, {once:true});}}catch(e){}}
+function setStyle(s){style=s} function togglePlay(){if(!current){playDemo(0);return} if(audio.paused){audio.play();document.getElementById('playBtn').textContent="⏸ Pausa"} else {audio.pause();document.getElementById('playBtn').textContent="▶ Play"}}
+function next(){if(!current) return; let i=demo.findIndex(d=>d.title===current.title); if(i>=0) playDemo((i+1)%demo.length)} function prev(){if(!current) return; let i=demo.findIndex(d=>d.title===current.title); if(i>=0) playDemo((i-1+demo.length)%demo.length)}
+function seek(v){audio.currentTime=v} function useCustomLyrics(){let t=document.getElementById('customLyrics').value; if(!t) return; if(t.includes('[')){parsed=parseLyrics(t)} else {parsed=autoSyncLyrics(t, audio.duration||60)} document.getElementById('lyricsInfo').textContent="Testo tuo attivato ✅ Ora scorre a ritmo."}
+function openFS(){document.getElementById('fullscreen').classList.add('show')} function closeFS(){document.getElementById('fullscreen').classList.remove('show')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape') closeFS(); if(e.key.toLowerCase()==='f' && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='TEXTAREA') openFS()});
+audio.addEventListener('loadedmetadata',()=>{document.getElementById('dur').textContent=Math.floor(audio.duration/60)+":"+String(Math.floor(audio.duration%60)).padStart(2,'0'); document.getElementById('progress').max=audio.duration});
+audio.addEventListener('timeupdate',()=>{document.getElementById('cur').textContent=Math.floor(audio.currentTime/60)+":"+String(Math.floor(audio.currentTime%60)).padStart(2,'0'); document.getElementById('progress').value=audio.currentTime; let t=audio.currentTime; let idx=parsed.findIndex((l,i)=>t>=l.t && (i===parsed.length-1 || t<parsed[i+1].t)); if(parsed.length){let html=parsed.map((l,i)=>`<div class="${i===idx?'cur':i<idx?'past':''}">${l.text}</div>`).join(''); document.getElementById('lyrics').innerHTML=html; document.getElementById('fsLyrics').textContent=idx>=0?parsed[idx].text:"..."} });
+renderLibrary(); updateGlowFromColor();
+</script></body></html>
